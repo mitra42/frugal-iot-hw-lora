@@ -45,7 +45,10 @@ part('J', 'Connector:USB_C_Receptacle_USB2.0_16P', 'USB-C', 'Connector_USB:USB_C
       'A5': 'CC1', 'B5': 'CC2', 'A6': 'USB_D_P', 'B6': 'USB_D_P', 'A7': 'USB_D_N', 'B7': 'USB_D_N',
       'A8': 'NC', 'B8': 'NC', 'SH': 'GND'}, B, lcsc='C165948', mpn='TYPE-C-31-M-12', ref='J1')
 R('5.1k', 'CC1', 'GND', B); R('5.1k', 'CC2', 'GND', B)
-TERM('J6', 2, ['VBUS', 'GND'], B, '5V IN (aux)')   # D10: external 5 V beside USB; fitted from D34
+TERM('J6', 2, ['VBUS', 'GND'], B, 'SOLAR 5V')   # D10: external 5 V (e.g. solar panel) beside USB; fitted from D34
+# Clamp on VBUS (v0.4 / L22): 5.6 V 1 W zener, idle at USB 5 V; limits a solar panel's open-circuit voltage
+# on J6 before it reaches the TP4056. JLCPCB preferred part (no feeder fee), SOD-123F.
+part('D', 'Device:D_Zener', '5.6V 1W', 'Diode_SMD:D_SOD-123F', {'1': 'VBUS', '2': 'GND'}, B, lcsc='C22435086', mpn='MM1W5V6', ref='D6')
 
 # ---------------- Charger + cell protection ----------------
 B = 'chg'
@@ -58,8 +61,7 @@ R('4.7k', 'CHG_PROG', 'CHG_PROG2', B, note='with JP1: ~500 mA')
 part('JP', 'Jumper:SolderJumper_2_Open', '500mA', SJ, {'1': 'CHG_PROG2', '2': 'GND'}, B)
 R('1k', 'VBUS', 'LED_CHRG', B); LED('RED', 'LED_CHRG', 'nCHRG', B)
 R('1k', 'VBUS', 'LED_STDBY', B); LED('GREEN', 'LED_STDBY', 'nSTDBY', B)
-part('J', 'Connector:Conn_01x02_Pin', 'CELL', 'Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal',
-     {'1': 'CELL_NEG', '2': 'VBAT'}, B, lcsc='C173752', mpn='S2B-PH-K-S', ref='J4')
+TERM('J4', 2, ['VBAT', 'CELL_NEG'], B, 'CELL')   # pin 1 = cell +, pin 2 = cell - (as J6: + on pin 1); screw terminal (was JST-PH)
 part('U', 'frugal:XB5353A', 'XB5353A', 'Package_TO_SOT_SMD:SOT-23-5',
      {'1': 'NC', '2': 'CELL_NEG', '3': 'VBAT', '4': 'GND', '5': 'GND'}, B, lcsc='C80628', mpn='XB5353A')
 C('100nF', 'VBAT', 'CELL_NEG', B)
@@ -113,10 +115,12 @@ for s_, fit_r, fit_c in (('SENS1', True, False), ('SENS2', False, True)):
 TERM('J2', 5, ['GND', 'I2C_SDA', 'I2C_SCL', '+3V3_SW', 'GND'], B, 'J2 SENSORS 1-5')
 TERM('J12', 5, ['SENS1', '+3V3_SW', 'GND', 'SENS2', '+3V3_SW'], B, 'J2 SENSORS 6-10')
 # J3: same layout (D5); pins 2-3 = RS485 A/B as delivered (JP2/JP3 bridged 1-2), or UART RX/TX (cut, bridge 2-3)
-TERM('J3', 5, ['GND', 'J3_P2', 'J3_P3', '+3V3_SW', 'GND'], B, 'J3 RS485 1-5')   # Modbus fitted (L9)
+TERM('J3', 5, ['GND', 'J3_P2', 'J3_P3', 'J3_P4', 'GND'], B, 'J3 RS485 1-5')   # Modbus fitted (L9)
 TERM('J13', 5, ['GPIO1', '+3V3_SW', 'GND', 'GPIO2', '+3V3_SW'], B, 'J3 SPARE 6-10')
 part('JP', 'Jumper:SolderJumper_3_Bridged12', 'A/RX', SJ3, {'1': 'RS485_A', '2': 'J3_P2', '3': 'RXD0'}, B)
 part('JP', 'Jumper:SolderJumper_3_Bridged12', 'B/TX', SJ3, {'1': 'RS485_B', '2': 'J3_P3', '3': 'TXD0'}, B)
+# J3 pin 4 = sensor supply: VBUS (5 V, only while USB/solar is present) as delivered, or 3V3_SW (cut 1-2, bridge 2-3)
+part('JP', 'Jumper:SolderJumper_3_Bridged12', '5V/3V3', SJ3, {'1': 'VBUS', '2': 'J3_P4', '3': '+3V3_SW'}, B, ref='JP5')
 # J5: spare GPIOs on a 2 x 5 block of unfitted 2.54 mm holes (L10; 2 x 5 rather than a row, for layout, L19).
 # Hole 6 is a second 3V3_SW; hole 4 is unconnected (boxed in by tracks): GPIO37/40 could not be routed to
 # either (L19, Mitra 31 Oct).

@@ -30,6 +30,7 @@ def main():
     dblk.rs485(1016.0, 508.0)
     dblk.lora(1371.6, 508.0)
     s.arrange()
+    dblk.finish()
     d.write(force=True, strict=('--strict' in sys.argv))
     ok = d.verify(dbase.NETS, dbase.NO_CONNECT)
     d.erc()

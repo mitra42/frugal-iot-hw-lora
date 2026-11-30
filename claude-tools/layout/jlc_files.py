@@ -23,9 +23,10 @@ with open(DST + '/BOM_JLCPCB.csv', 'w', newline='') as f:
 # JLCPCB's part models differ from KiCad's footprints (checked against their assembly preview, 28 Oct 2026):
 # rotation added to KiCad's, by footprint; and for THT connectors whose KiCad origin is pin 1, JLCPCB centres
 # its model on the given point, so give it the centre of the pin row instead.
-ROT_FIX = {'SOT-23': 180, 'SOT-23-5': -90, 'SOIC-8_3.9x4.9mm_P1.27mm': -90,
+ROT_FIX = {'SOT-23': 180, 'SOT-23-5': -90, 'TSOT-23-5': -90,   # TSOT-23-5: RT9080, LoRa JLC preview 30 Nov 2026
+           'SOIC-8_3.9x4.9mm_P1.27mm': -90,
            'SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.3mm': -90, 'JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal': 180}
-ROT_FIX_REF = {'U2': 180}   # XB5353A (C80628): JLCPCB's model differs from the ME6211's (U3), same package
+ROT_FIX_REF = {'U2': 180}   # XB5353A (C80628): JLCPCB's model differs from other SOT-23-5 parts
 CENTRE = ('TerminalBlock_', 'JST_PH_')
 FP = json.load(open(HERE + '/fp.json'))
 def pin_row_centre(ref, rot):

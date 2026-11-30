@@ -58,7 +58,7 @@ for fp, c in placed:                         # nets AFTER board.Add(fp)
         for p in fp.Pads():
             if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH and p.GetDrillSize().x < mm(0.3):
                 p.SetDrillSize(pcbnew.VECTOR2I(mm(0.3), mm(0.3))); p.SetSize(pcbnew.VECTOR2I(mm(0.6), mm(0.6)))
-    if c['ref'].startswith('JP'):
+    if c['ref'].startswith('JP') or c['ref'].startswith('TP'):   # TP: bare pads, but match the symbol (parity)
         fp.SetAttributes(fp.GetAttributes() & ~pcbnew.FP_EXCLUDE_FROM_BOM)   # match the symbol (in BOM)
     for k, v in c['fields'].items():
         if k not in ('Footprint', 'Datasheet', 'Value', 'Reference'):

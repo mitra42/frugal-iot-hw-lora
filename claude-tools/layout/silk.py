@@ -82,8 +82,9 @@ def tight(q, ang):
 def area(f):
     x0, y0, x1, y1 = cy[f.GetReference()]; return (x1 - x0) * (y1 - y0)
 def lbl(f):
-    """The text that labels a part: its reference, except test points, which show their rail (L20)."""
-    if f.GetReference().startswith('TP'):
+    """The text that labels a part: its reference, except test points, which show their rail (L20), and the
+    reset button, which shows RESET (its schematic value; Mitra, Nov 2026)."""
+    if f.GetReference().startswith('TP') or f.GetReference() == 'SW1':
         f.Reference().SetVisible(False); return f.Value()
     return f.Reference()
 def run(order):

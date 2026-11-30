@@ -1,7 +1,8 @@
 """JLCPCB PCBA cost estimate at several quantities.
 Inputs: out/bom.csv (run_kicad.sh), out/jlc_prices.json (jlc_dump.sh), out/netlist.xml.
 Fees from jlcpcb.com/help/article/pcb-assembly-price (page updated 22 Oct 2026, read 28 Oct 2026).
-Usage: python3 cost_estimate.py > ../../COST-ESTIMATE.txt   -> 10 (Economic), 100 (Economic, panelised)
+Usage: python3 cost_estimate.py > ../../COST-ESTIMATE.txt   -> 10 and 100 boards, Standard PCBA
+(JLCPCB places the ESP32-S3 module only on Standard PCBA: DECISIONS L30)
 Bare PCB is NOT included (needs board size); add it from the JLCPCB quote once layout fixes the outline."""
 import csv, json, re, xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -15,7 +16,8 @@ STD = dict(name='Standard', setup=25.56, stencil=8.21, panel=0.0, smt_joint=0.00
            packing=0.50, fixture=None)   # fixture by quantity, see fixture_fee()
 XRAY = [(10, 1.64), (50, 0.82), (200, 0.49), (500, 0.33), (1000, 0.25), (3000, 0.16), (99999, 0.082)]
 XRAY_REFS = ()  # ESP32-S3-WROOM-1U and Ra-01SH have castellated edge pads: no X-ray assumed (L1)
-COLUMNS = [(10, ECON), (100, ECON_PANEL)]
+COLUMNS = [(10, STD), (100, STD)]   # Standard: the ESP32-S3 module is Standard-only at JLCPCB (L30)
+F_USED = STD
 # Bare PCB: no quote until the layout fixes the outline. Placeholder = irrigation board's quote (100x80 mm,
 # 15 Oct 2026, A$ at 1.435): an upper bound, since V0.3 is 37 mm x (~80) mm.
 PCB_QUOTE = {10: 7.18 / 1.435, 100: 100.31 / 1.435}
@@ -77,9 +79,8 @@ def estimate(n, F):
     return fees
 
 LEGEND = """Columns (part table):
-  Type    Basic   = JLCPCB Basic part, permanently on a machine feeder: no feeder fee (Economic).
-          PrefExt = 'Preferred Extended': Extended, but exempt from the feeder fee on Economic PCBA.
-          Ext     = Extended: $3.07 feeder-loading fee once per part number per order (Economic).
+  Type    Basic / PrefExt / Ext = JLCPCB's library class. On Economic PCBA only Extended parts carry a $3.07
+          feeder fee; this board is Standard PCBA (see Notes), where every part number pays $1.53 to load.
   /brd    quantity per board.
   buy@N   quantity JLCPCB buys for N boards = max(/brd x N + JLCPCB's attrition allowance for that part,
           JLCPCB's minimum order for that part). E.g. a 0603 resistor at 10 boards: 1 x 10 + 10 = 20.
@@ -90,11 +91,17 @@ NOTES = """Notes:
     84 x 37 mm board. Replace with the real quote when ordering.
   * Test points TP1-TP7 are bare copper pads: no part, no cost.
   * Shipping, tax and import duty not included.
-  * JLCPCB's FAQ says Economic PCBA above 30 pieces needs panelising; the panel fee ($8.21) is included
-    in the 100-board column.
+  * Standard PCBA, not Economic: JLCPCB allows the ESP32-S3 module (U4, C2980296, and every other S3
+    module) only on Standard PCBA ("limits in package (0201), temperature..."), found when ordering on
+    30 Nov 2026 (DECISIONS L30). Standard costs more: $25.56 setup and an $8.21 stencil (Economic: $8.18 +
+    $1.53), $1.53 feeder loading for every part number (Economic: $3.07 for Extended parts only), a $0.48
+    per-board SMT minimum, a fixture fee by quantity and $0.50 packing; JLCPCB adds two 5 mm edge rails
+    (cut off). At 10 boards that is about $6 more per board than Economic would be; at 100, about $1.
+  * Actual first order (W2026113016041419, 10 boards, 30 Nov 2026): USD 209.49 + 6.42 = 215.91 before
+    shipping (42.16), about 7% under the 10-board estimate ($232.65).
   * No X-ray assumed: the ESP32-S3-WROOM-1U and Ra-01SH have castellated edge pads (X-ray applies to
     leadless/BGA parts). The S3 module also has a ground pad underneath; check the JLCPCB quote.
-  * Not fitted (DNP) parts cost nothing: J5 (spare-GPIO holes), J7 and the sensor options R17, C11.\n  * J4 (cell JST-PH) and J6 (5 V terminal) are fitted, as V0.2 (D34).\n  * A LoRa antenna (U.FL) per board is extra, bought separately, as is the WiFi antenna.\n  * JLCPCB's price page (22 Oct 2026) also lists 'pre-reflow soldering' at $0.016 per joint with no\n    explanation; not included here. Check the quote for it.\n  * RS485 / Modbus is fitted; leaving it off saves the amount shown at the end (no feeder fees: all Basic\n    parts, and J3 is the same part number as J2/J12).
+  * Not fitted (DNP) parts cost nothing: J5 (spare-GPIO holes), J7 and the sensor options R17, C11.\n  * J4 (CELL) and J6 (SOLAR 5V) are fitted, both XY308-2.54-2P screw terminals (J4 was a JST-PH until Nov 2026):\n    one part number, so one feeder fee; hand-soldered (THT).\n  * D6 (5.6 V 1 W zener) is a Preferred Extended part (no feeder fee on Economic; $1.53 on Standard).\n  * A LoRa antenna (U.FL) per board is extra, bought separately, as is the WiFi antenna.\n  * JLCPCB's price page (22 Oct 2026) also lists 'pre-reflow soldering' at $0.016 per joint with no\n    explanation; not included here. Check the quote for it.\n  * RS485 / Modbus is fitted; leaving it off saves the amount shown at the end (including the $1.53 Standard\n    feeder fee for each part number only Modbus uses; J3 shares J2/J12's part number).
 """
 
 def modbus():
@@ -108,12 +115,13 @@ def modbus():
     out = []
     for n in (10, 100):
         parts = sum(buy_qty(recs[r['LCSC']], q, n) * price(recs[r['LCSC']], buy_qty(recs[r['LCSC']], q, n)) for r, q, _ in rows)
-        joints = sum(j * (ECON['manual_joint'] if is_tht(r['Footprint']) else ECON['smt_joint'])
+        joints = sum(j * (F_USED['manual_joint'] if is_tht(r['Footprint']) else F_USED['smt_joint'])
                      for r, _, j in rows) * n
         shared = {r['LCSC'] for r in csv.DictReader(open('out/bom.csv'))
                   if r['LCSC'] and not r['DNP'] and any(x not in MODBUS_REFS for x in refs(r['Refs']))}
-        ext_fee = sum(ECON['feeder_ext'] for r, _, _ in rows if recs[r['LCSC']]['componentLibraryType'] != 'base'
-                      and not recs[r['LCSC']].get('preferredComponentFlag') and r['LCSC'] not in shared)
+        ext_fee = sum(F_USED['feeder_all'] + (F_USED['feeder_ext'] if recs[r['LCSC']]['componentLibraryType'] != 'base'
+                      and not recs[r['LCSC']].get('preferredComponentFlag') else 0)
+                      for r, _, _ in rows if r['LCSC'] not in shared)
         out.append((n, parts, joints, ext_fee))
     return rows, out
 
@@ -126,7 +134,7 @@ if __name__ == '__main__':
         print(f'{r["Refs"][:26]:26} {r["Value"][:22]:22} {r["LCSC"]:10} {kind:7} {q:4} {b10:6} {b10 * price(rec, b10):7.2f}'
               f' {b100:7} {b100 * price(rec, b100):7.2f}')
     print(f'\nPer board: {smt_j} SMT joints, {tht_j} through-hole joints, {len(lines)} part numbers '
-          f'({len(ext)} Extended with fee).\n')
+          f'({len(ext)} Extended).\n')
     E = [(n, F, estimate(n, F)) for n, F in COLUMNS]
     print(f'{"":32}' + ''.join(format(str(n) + ' ' + F['name'], '>24') for n, F, _ in E))
     for k in E[0][2]:
@@ -138,7 +146,7 @@ if __name__ == '__main__':
         print(f'{k:32}' + ''.join(f'{"$" + format(fees[k] / n, ".2f"):>24}' for n, _, fees in E))
     print(f'{"Per board":32}' + ''.join(f'{"$" + format(sum(fees.values()) / n, ".2f"):>24}' for n, _, fees in E))
     print('\n' + NOTES)
-    print('Extended (fee-bearing on Economic):', ' '.join(ext))
+    print('Extended parts (would carry the feeder fee on Economic):', ' '.join(ext))
     rows, M = modbus()
     print('\nRS485 / Modbus (D29): included above. A board without Modbus can leave these off and save:')
     print('  parts: ' + ', '.join(f"{r['Refs']} {r['Value']}" for r, _, _ in rows))

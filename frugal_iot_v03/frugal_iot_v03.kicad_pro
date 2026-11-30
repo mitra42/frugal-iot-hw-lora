@@ -385,6 +385,10 @@
         "pattern": "VBUS"
       },
       {
+        "netclass": "PowerFine",
+        "pattern": "Net-(J3-Pin_4)"
+      },
+      {
         "netclass": "USB",
         "pattern": "/USB_*"
       }

@@ -25,3 +25,25 @@ of the next run) → `route/astar.py` for what's left (folded into the session w
 `fixroute.py out/routed.ses` → `NOIMPORT=1 post_route.sh` → `patch_v03.py`, `prune.py NET...`, `islands2.py --fix`,
 `rescue.py REF:PAD,...` → `polarity.py`, `pinnum.py`, `backtitle.py`, `backlabels.py`, `silk.py` → `fab.sh`,
 `jlc_files.py`, `renders.sh` (PCB-LAYOUT.pdf assembled from the renders in the cloud).
+
+## Nov 2026 changes (DECISIONS L22–L29)
+- Schematic: `dblk.py` is shared with frugal-iot-hw-sensor (keep the two copies identical); it finds parts by their
+  nets and wires every passive to the pin or line it serves (L27). `draw.py` calls `dblk.finish()` after `arrange()`.
+- Layout, incremental (L28) — the routed V0.3 board was changed in place rather than rebuilt:
+  `inc_dump.py out/v03_routed.kicad_pcb out/v03_dump.json` (the V0.3 board from git) → `python3 inc_plan.py`
+  (net renames, tracks to remove, J4/J6/D6/JP5 positions → out/inc_plan.json) → `python3 inc_apply_text.py
+  out/v03_routed.kicad_pcb out/inc_a.kicad_pcb` → `inc_apply_pcb.py out/inc_a.kicad_pcb` → `netclasses.py`,
+  `inc_dsn.py`, `dsn_prep.py`, `dump_pads.py` → `route/route_mac.sh out/board_r.dsn inc 4 30` (Freerouting from
+  `~/tools/freerouting`, Java 25; round 4 was whole) → `fixroute.py out/routed.ses` → `NOIMPORT=1 post_route.sh` →
+  `rmvia.py 17.95,9.95`, `islands2.py --fix`, `via_near.py SW2:2` → `polarity.py`, `pinnum.py`, `backtitle.py`,
+  `backlabels.py`, `silk.py` → `fab.sh`, `jlc_files.py`, `renders.sh` → `python3 layout_pdf.py out
+  'Frugal-IoT V0.3 LoRa  -  84 x 37 mm, 2 layers' ../../PCB-LAYOUT.pdf`.
+- `place.py` still describes V0.3's original placement (J4 a JST-PH, J6 facing out, no D6/JP5); `placement.json`
+  is the current board. A full rebuild would need place.py updated, and at 84 mm D6 has no room in the packer.
+- 30 Nov 2026 (J4's pins swapped, J3 labels removed), from the board above: `inc_dump.py ... out/cur_dump.json` →
+  `DUMP=out/cur_dump.json PLACE=placement.json CHANGED=J4 NEW= J3P4=0 python3 inc_plan.py` → `inc_apply_text.py`,
+  `inc_apply_pcb.py`, `netclasses.py`, `inc_dsn.py`, `dsn_prep.py`, `dump_pads.py` → `route/route_mac.sh` (CELL_NEG and
+  VBAT left open at J4) → `route/astar.py` for both, folded in with `fix2ses.py` → `fixroute.py`, `NOIMPORT=1
+  post_route.sh` → `addtracks.py route_fix_CELL_NEG_ends.json route_fix_VBAT_ends.json` (the links' pieces the
+  dangling-track pass removed) → `rmvia.py 17.95,9.95`, `islands2.py --fix`, `via_near.py SW2:2` → `polarity.py` …
+  `silk.py` → fab as above.

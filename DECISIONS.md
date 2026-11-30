@@ -1,6 +1,6 @@
 # Frugal-IoT V0.3 (LoRa) — requirements and decision log
 
-Status: **laid out and routed, for review (31 Oct 2026)** — 84 × 37 mm, DRC clean (0 unconnected, schematic parity 0);
+Status: **laid out and routed, for review (31 Oct 2026; updated 29 Nov 2026, L22–L29)** — 84 × 37 mm, DRC clean (0 unconnected, schematic parity 0);
 `SCHEMATIC.pdf`, `PCB-LAYOUT.pdf`, `BOM.csv`, `COST-ESTIMATE.txt`, JLCPCB files in `fabrication/`; one open question (Q3, power). The KiCad project (`frugal_iot_v03/`, renamed from
 V0.2's) and `claude-tools/` started as V0.2's; V0.2's own files and decision log are in
 `v0.2-baseline/`. Decisions are numbered L1, L2… so they can't be confused with V0.2's D-numbers. Everything
@@ -12,7 +12,7 @@ Prices and stock are from JLCPCB's parts API on 30 Oct 2026 (Extended parts: $3.
 
 **R1 — V0.2 plus an SX1262 LoRa radio.** Same purpose, same PCBA route (JLCPCB, Economic, top side), same
 power design (USB-C, TP4056, XB5353A, ME6211, switched 3V3_SW sensor rail), same connector scheme
-(J2/J12 sensors, J3/J13 serial + spares, J4 cell, J6 5 V in), same silkscreen labelling on both sides.
+(J2/J12 sensors, J3/J13 serial + spares, J4 cell, J6 5 V in — SOLAR 5V since L26), same silkscreen labelling on both sides.
 
 **R2 — Cost still matters**: cheapest module that does the job, but not at the cost of losing V0.2 features.
 Mitra is flexible on how many sensor pins remain.
@@ -156,7 +156,7 @@ RT9080 (enable on by default, an unfitted resistor for GPIO control).
   output follows the cell minus that drop. The ESP32-S3 runs down to 3.0 V and the Ra-01SH to 2.7 V, so the
   board keeps working until the cell is roughly 3.2–3.3 V under load, by which point a LiPo has only a few
   percent left. A buck-boost converter would reach the last few percent but costs more and idles at tens of µA.
-- Not changed in V0.2 or the irrigation board, which still use the ME6211; the same swap would save ~58 µA there.
+- The irrigation board still uses the ME6211; the sensor board took the RT9080 in its V0.4 (frugal-iot-hw-sensor D38).
 
 ## Layout (31 Oct 2026)
 
@@ -195,6 +195,68 @@ band-specific whip on a U.FL-to-SMA bulkhead pigtail through the end cap; an adh
 only for short hops. Gateway: an outdoor fibreglass omni (3–6 dBi, N-type) mounted high, with the board next to
 it so the RF cable is short, and TX power reduced where the antenna's gain would exceed the local EIRP limit.
 Details and examples in README "Antennas". Not in `BOM.csv`, which is generated from the schematic.
+
+## Changes after review (29 Nov 2026, Mitra's change list; not yet built, so still V0.3, on `main`)
+
+Made together with the sensor board's V0.4 (frugal-iot-hw-sensor D37–D46), whose schematic and layout scripts
+are shared with this board's.
+
+**L22 — J3 pin 4 is selectable 5 V or 3V3_SW, VBUS by default** (Mitra: RS485 sensors may need 5 V). New 3-pad
+solder jumper JP5, bridged 1–2 as delivered: pin 4 = VBUS. Cut 1–2 and bridge 2–3 for 3V3_SW, as before. VBUS is
+only there while USB or the solar panel is supplying power (not on the cell alone), and a short on that field wire
+shorts the USB / solar supply (no fuse). "5V" on the back silkscreen.
+
+**L23 — D6, 5.6 V 1 W zener across VBUS** (MM1W5V6, C22435086, SOD-123F, Preferred Extended: no feeder fee).
+Mitra asked for 5.3 V, not a stock value; 5.1 V would conduct on a healthy USB supply (up to 5.25 V), so 5.6 V
+(Mitra, 29 Nov). Idle at USB 5 V; limits a solar panel's open-circuit voltage on J6 before the TP4056 (absolute
+maximum 8 V). About 180 mA continuous at 1 W, so it suits panels of about 1 W.
+
+**L24 — J4 (cell) is a screw terminal**, XY308-2.54-2P (C557685, the same part as J6, so they share one feeder fee),
+replacing the JST-PH. **Pin 1 = cell +, pin 2 = cell −**, the same way round as J6 (Mitra, 30 Nov: the first version
+had J4 the other way, an easy mistake to make when wiring).
+
+**L25 — J6 (SOLAR 5V) and J4 (CELL) face into the board** (Mitra: reach J6 from the inside, not the outside): both
+rotated 180°, pins 4.3 mm from the bottom edge, wire entries facing the middle of the board, so the wires don't need
+the gap between the board edge and the pipe. J4 turned the same way as J6 (Claude's choice: say if it should face
+out). "+" / "−" are printed between each terminal's pads and the board edge (above them sit C9/C10 and U2).
+
+**L26 — Silkscreen:** J6 is "SOLAR 5V" on the back (was "SOLAR"); SW1 is labelled "RESET" (its schematic value)
+instead of "SW1".
+
+**L27 — Schematic redrawn as connected circuits** (Mitra): every resistor, capacitor, LED, switch and jumper is
+wired to the pin or line it serves, with labels only for lines to the module or between blocks (and none on a
+line used once and not on a chip pin: J3's pins 2–4 have none, Mitra 30 Nov) — same drawing code
+as the sensor board (`claude-tools/schematic/dblk.py`, shared). Nets that are now wired without a label have
+KiCad's own names (e.g. CC1 is `Net-(J1-CC1)`); the routed board's nets were renamed to match.
+
+**L28 — Layout changed incrementally, not rebuilt.** Rebuilding from scratch at 84–90 mm left 4–10 connections the
+router couldn't make, so the routed V0.3 board was kept and changed in place (`inc_dump.py`, `inc_plan.py`,
+`inc_apply_text.py`, `inc_apply_pcb.py`): J4/J6 replaced, D6 and JP5 added where there was room (D6 left of the
+radio near J12, JP5 at the top right beside JP2/JP3), only the 22 tracks and 1 via touching the changed pads
+removed, then Freerouting (Mac, `route/route_mac.sh`) completed the missing connections from the existing routing,
+checked whole by `route/check_ses.py`. Pours, stitching and island vias redone (`post_route.sh`; one stitching via
+beside the module's thermal holes removed again, `rmvia.py`, as in L19; SW2's GND pad needed a via). 30 Nov: J4's
+pins swapped (L24) the same way, from the routed board; the two cell lines then had to cross, which Freerouting
+couldn't finish, so CELL_NEG and VBAT each got a short link by `route/astar.py` (`route_fix_*_ends.json`, added by
+`addtracks.py`). Board size unchanged, 84 × 37 mm. DRC: 0 unconnected, schematic parity 0, 47 notes of the kinds accepted in L19.
+
+**L29 — Cost (prices read 29 Nov 2026):** ≈ $17.03 per board for 10, ≈ $11.51 for 100 on Economic PCBA (superseded
+by L30: Standard is required, ≈ $23.26 / $12.43) (was $17.31 / $11.58: the
+JST-PH's feeder fee goes, D6 adds a few cents). See COST-ESTIMATE.txt. JLCPCB rotations for D6 (SOD-123F) and the
+re-oriented J4/J6 were checked in the preview for the first order (L30).
+
+**L30 — First order placed 30 Nov 2026: JLCPCB W2026113016041419**, 10 boards, Standard PCBA (not Economic), top
+side only, no conformal coating (Mitra: parts must stay reachable for edits and testing). USD 209.49 + 6.42 +
+42.16 shipping = USD 258.07 (USD 215.91 before shipping; the Standard estimate was ≈ USD 233).
+- Why Standard: JLCPCB allows the ESP32-S3 modules (C2980296 and every other S3-WROOM / S3-MINI part) only on
+  Standard PCBA. The C3 module on the sensor board is not restricted. Standard adds the setup fee, a bigger
+  stencil, feeder fees on every line, a fixture fee and two 5 mm edge rails (cut off).
+- Preview corrections: U3 and U7 (RT9080, TSOT-23-5) were rotated 90° off their pads; Mitra rotated each 90°
+  clockwise in the preview. `jlc_files.py` now applies −90° to TSOT-23-5 (as SOT-23-5), so the regenerated CPL
+  has U3/U7 at 90 (was 180). Checked correct as uploaded: U1, U2, U4, U5, U6, Q1, Q2, D1–D6, all terminals
+  (J4/J6 wire entries face into the board). J1 looks ~2 mm proud of the bottom edge in JLCPCB's preview only: in
+  KiCad its body ends flush at the edge, exactly as on the built V0.2 boards.
+- "Confirm parts placement" + "Do not confirm automatically" ticked: check JLCPCB's DFM placement before approving.
 
 ## Open questions
 
