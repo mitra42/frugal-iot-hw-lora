@@ -114,6 +114,7 @@ The radio is wired to the same ESP32-S3 pins as the Heltec WiFi LoRa 32 V3/V4, s
 | `PCB-LAYOUT.pdf` | 3D views and both copper layers |
 | `fabrication/` | files to order from JLCPCB — see its README |
 | `DECISIONS.md` | requirements, design decisions and why |
+| `TESTING.md` | how to test a newly made board, above all the LoRa radio, with a results sheet |
 | `datasheets/` | Ai-Thinker Ra-01SH specification (Chinese; pinout, footprint and internal schematic) |
 | `frugal_iot_v03/` | KiCad 10 project |
 | `v0.2-baseline/` | the V0.2 board this started from: its README, decisions, schematic, layout, BOM, fabrication and firmware files |
